@@ -129,7 +129,7 @@
         <div class="vehicle-color-list">
           ${colors.map((color, index) => {
             const image = mediaAttrs(color.image, '');
-            return `<button type="button" class="color-swatch-catalog ${index === 0 ? 'is-active' : ''}" aria-pressed="${index === 0 ? 'true' : 'false'}" style="--swatch:${escapeHtml(color.hex)}" data-vehicle-color="${escapeHtml(color.name)}" data-vehicle-color-hex="${escapeHtml(color.hex)}" data-color-image="${escapeHtml(image.src)}" data-color-fallback="/assets/images/hero-vehicle.webp" aria-label="Chọn màu ${escapeHtml(color.name)}" title="${escapeHtml(color.name)}"><i></i><span>${escapeHtml(color.name)}</span></button>`;
+            return `<button type="button" class="color-swatch-catalog ${index === 0 ? 'is-active' : ''}" aria-pressed="${index === 0 ? 'true' : 'false'}" data-vehicle-color="${escapeHtml(color.name)}" data-vehicle-color-hex="${escapeHtml(color.hex)}" data-color-image="${escapeHtml(image.src)}" data-color-fallback="/assets/images/hero-vehicle.webp" aria-label="Chọn màu ${escapeHtml(color.name)}" title="${escapeHtml(color.name)}"><i></i><span>${escapeHtml(color.name)}</span></button>`;
           }).join('')}
         </div>
         <small>Màu sắc trên màn hình chỉ mang tính minh họa; màu xe thực tế tùy phiên bản và lô xe.</small>
@@ -238,9 +238,7 @@
     </div>`;
   }
 
-  function renderVehiclePage(vehicle) {
-    const target = qs('[data-vehicle-page]');
-    if (!target) return;
+  function renderVehicleMarkup(vehicle) {
     const selectedVariantData = vehicle.variants?.[0] || vehicle;
     const selectedVariant = selectedVariantData.name || '';
     const selectedPromotion = COMPONENTS.getPromotion({ ...vehicle, ...selectedVariantData, variants: [] });
@@ -250,7 +248,7 @@
     const brochureLink = vehicle.brochureUrl ? `<a class="button button--light vehicle-document-link" href="${escapeHtml(assetUrl(vehicle.brochureUrl))}" target="_blank" rel="noopener">Xem catalog ${COMPONENTS.icon('document')}</a>` : '';
     const tabs = [['stories', 'Tổng quan'], ['gallery-all', 'Hình ảnh'], ['details', 'Chi tiết'], ['specifications', 'Thông số'], ['offers', 'Ưu đãi']];
 
-    target.innerHTML = `
+    return `
       <section class="vehicle-breadcrumb container" aria-label="Breadcrumb"><a href="/">Trang chủ</a><span>/</span><a href="/san-pham/">Dòng xe</a><span>/</span><strong>${escapeHtml(vehicle.name)}</strong></section>
       <section class="vehicle-hero-section vehicle-hero-section--source">
         <div class="container vehicle-hero-grid">
@@ -279,6 +277,18 @@
         <section class="related-vehicles" data-reveal><div class="section-heading"><span class="eyebrow">Gợi ý khác</span><h2>Khám phá thêm dòng xe BYD</h2></div><div class="vehicle-grid vehicle-grid--related">${[...DATA.vehicles].filter(item => item.slug !== vehicle.slug).sort((a, b) => Number(b.segment === vehicle.segment) - Number(a.segment === vehicle.segment)).slice(0, 3).map(COMPONENTS.renderVehicleCard).join('')}</div></section>
       </main>${renderLightbox(vehicle)}`;
   }
+
+  function renderVehiclePage(vehicle) {
+    const target = qs('[data-vehicle-page]');
+    if (!target) return;
+    if (target.dataset.prerenderedVehicle !== vehicle.slug) {
+      target.innerHTML = renderVehicleMarkup(vehicle);
+      target.dataset.prerenderedVehicle = vehicle.slug;
+    }
+  }
+
+  // The build and browser use the same product template and data.
+  window.BYD_VEHICLE_RENDER = Object.freeze({ render: renderVehicleMarkup });
 
   function initGallery(vehicle) {
     const main = qs('.vehicle-gallery__main img');
