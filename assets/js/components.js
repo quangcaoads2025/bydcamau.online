@@ -450,8 +450,10 @@
     const footerTarget = document.querySelector('[data-site-footer]');
     const floatingTarget = document.querySelector('[data-floating-contact]');
     const modalTarget = document.querySelector('[data-modals], [data-site-modals]');
-    if (headerTarget) headerTarget.innerHTML = renderHeader(activePage);
-    if (footerTarget) footerTarget.innerHTML = renderFooter();
+    // The static build verifies both shared templates for each page.
+    // Initialize existing markup instead of replacing an identical DOM tree.
+    if (headerTarget && !headerTarget.querySelector('.site-header')) headerTarget.innerHTML = renderHeader(activePage);
+    if (footerTarget && !footerTarget.querySelector('.footer')) footerTarget.innerHTML = renderFooter();
     if (floatingTarget) floatingTarget.innerHTML = renderFloatingContact();
     if (modalTarget) modalTarget.innerHTML = renderModals();
   }
