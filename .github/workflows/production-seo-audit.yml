@@ -1,0 +1,61 @@
+name: Production SEO audit
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/production-seo-audit.yml'
+      - 'tools/verify-production.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check public sitemap URLs, metadata and structured data
+        run: node tools/verify-production.mjs
+
+  mobile-lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Measure public pages on mobile (lab data)
+        shell: bash
+        run: |
+          mkdir -p lighthouse
+          export CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          for item in 'home|/' 'catalog|/san-pham/' 'vehicle|/san-pham/byd-atto-2/' 'showroom|/gioi-thieu/'; do
+            name="${item%%|*}"
+            path="${item#*|}"
+            npx --yes --package=lighthouse@13.9.1 lighthouse "https://bydcamau.online${path}" --chrome-flags="--headless --no-sandbox" --only-categories=performance,seo,accessibility,best-practices --output=json --output-path="lighthouse/${name}.json" --quiet
+          done
+          node --input-type=module <<'NODE'
+          import { readFileSync, readdirSync } from 'node:fs';
+          for (const file of readdirSync('lighthouse')) {
+            const r = JSON.parse(readFileSync('lighthouse/' + file, 'utf8'));
+            if (r.runtimeError) throw new Error(file + ': ' + r.runtimeError.message);
+            const score = Object.fromEntries(Object.entries(r.categories).map(([k, v]) => [k, Math.round(v.score * 100)]));
+            const data = { name: file, url: r.finalDisplayedUrl || r.finalUrl, score, LCP_ms: r.audits['largest-contentful-paint']?.numericValue, CLS: r.audits['cumulative-layout-shift']?.numericValue, TBT_ms: r.audits['total-blocking-time']?.numericValue };
+            console.log(JSON.stringify(data));
+          }
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-lighthouse
+          path: lighthouse/*.json
+          if-no-files-found: ignore
+          retention-days: 14
