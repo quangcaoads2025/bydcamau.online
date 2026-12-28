@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
@@ -11,6 +12,8 @@ const attrs = tag => Object.fromEntries([...tag.matchAll(/([\w:-]+)\s*=\s*(?:"([
 const canonical = source => [...source.matchAll(/<link\b[^>]*>/gi)].map(m => attrs(m[0])).find(m => m.rel === 'canonical')?.href;
 const metadata = (source, name) => [...source.matchAll(/<meta\b[^>]*>/gi)].map(m => attrs(m[0])).find(m => m.name === name)?.content;
 const title = source => source.match(/<title>([\s\S]*?)<\/title>/i)?.[1];
+const scripts = source => [...source.matchAll(/<script\b[^>]*>/gi)].map(m => attrs(m[0]))
+  .filter(m => m.src?.startsWith('/assets/js/')).map(m => ({ src: m.src, integrity: m.integrity }));
 const readRemote = async url => {
   const response = await fetch(url, { signal: AbortSignal.timeout(25000), redirect: 'follow', headers: { 'user-agent': 'BYDCaMau-Production-SEO-Audit/1.0' } });
   if (response.status !== 200 || response.url !== url) throw new Error('HTTP ' + response.status + ' (' + response.url + ')');
@@ -27,6 +30,7 @@ async function check(url) {
     const local = readFileSync(join(root, path, 'index.html'), 'utf8');
     const remote = await readRemote(url);
     if (canonical(remote) !== url || title(remote) !== title(local) || metadata(remote, 'description') !== metadata(local, 'description') || metadata(remote, 'robots') !== metadata(local, 'robots')) throw new Error('Canonical or metadata mismatch');
+    if (JSON.stringify(scripts(remote)) !== JSON.stringify(scripts(local))) throw new Error('JavaScript version or SRI mismatch');
     if (JSON.stringify(jsonLd(remote)) !== JSON.stringify(jsonLd(local))) throw new Error('Structured data mismatch');
     const product = local.match(/data-prerendered-vehicle="([^"]+)"/)?.[1];
     if (product) {
@@ -40,3 +44,14 @@ async function check(url) {
 for (let i = 0; i < expectedUrls.length; i += 6) await Promise.all(expectedUrls.slice(i, i + 6).map(check));
 console.log('Production verification: ' + passed + '/' + expectedUrls.length + ' sitemap URLs matched; ' + products + ' product pages pre-rendered.');
 if (failures.length) { failures.forEach(message => console.error(message)); process.exitCode = 1; }
+
+const assetList = new Map();
+for (const file of ['index.html', 'san-pham/byd-atto-2/index.html']) {
+  for (const asset of scripts(readFileSync(join(root, file), 'utf8'))) assetList.set(asset.src, asset.integrity);
+}
+for (const [src, integrity] of assetList) {
+  const body = await readRemote(origin + src);
+  const digest = 'sha256-' + createHash('sha256').update(body, 'utf8').digest('base64');
+  if (digest !== integrity) throw new Error('Production script does not match HTML SRI: ' + src);
+}
+console.log('Production SRI: ' + assetList.size + ' scripts matched their declared SHA-256 hash.');

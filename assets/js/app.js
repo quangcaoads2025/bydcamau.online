@@ -266,15 +266,22 @@
       return vehicleMatchesFilter(vehicle, activeFilter) && (!term || haystack.includes(term));
     });
 
-    const render = () => {
+    const render = (reuseInitial = false) => {
       const matched = filteredVehicles();
       const pageCount = Math.max(1, Math.ceil(matched.length / perPage));
       page = clamp(page, 1, pageCount);
       const visible = matched.slice((page - 1) * perPage, page * perPage);
 
-      grid.innerHTML = visible.length
-        ? visible.map(COMPONENTS.renderVehicleCard).join('')
-        : '<div class="empty-state"><strong>Chưa tìm thấy mẫu xe phù hợp.</strong><p>Hãy thử từ khóa hoặc bộ lọc khác.</p></div>';
+      // The build renders the exact first page. Keep it on initial load to
+      // avoid parsing and laying out the same cards a second time.
+      const initialCards = reuseInitial ? [...grid.children] : [];
+      const reuseCards = visible.length > 0 && initialCards.length === visible.length &&
+        visible.every((vehicle, index) => initialCards[index].dataset.vehicleSlug === vehicle.slug);
+      if (!reuseCards) {
+        grid.innerHTML = visible.length
+          ? visible.map(COMPONENTS.renderVehicleCard).join('')
+          : '<div class="empty-state"><strong>Chưa tìm thấy mẫu xe phù hợp.</strong><p>Hãy thử từ khóa hoặc bộ lọc khác.</p></div>';
+      }
 
       if (count) count.textContent = `${matched.length} mẫu xe`;
       if (status) status.textContent = `Trang ${page} / ${pageCount}`;
@@ -324,7 +331,7 @@
       $('h3 a', card)?.click();
     });
 
-    render();
+    render(true);
   }
 
   function initTechnologyCards() {
@@ -384,7 +391,7 @@
             const responsive = source.replace(/\.webp(?:\?.*)?$/, '-768.webp');
             const medium = source.replace(/\.webp(?:\?.*)?$/, '-1200.webp');
             const hasResponsive = /(?:showroom-hero|showroom-launch|test-drive-experience)\.webp$/.test(source);
-            return `<img src="${hasResponsive ? small : source}"${hasResponsive ? ` srcset="${small} 384w, ${compact} 672w, ${responsive} 768w, ${medium} 1200w, ${source} 1600w" sizes="${featuredCard ? '(max-width: 768px) calc(100vw - 34px), 62vw' : '(max-width: 768px) 128px, 320px'}"` : ''} data-fallback="/assets/images/showroom-hero.webp" alt="${CORE.escapeHtml(article.title)}" width="1600" height="900" loading="${featuredCard ? 'eager' : 'lazy'}" decoding="async">`;
+            return `<img src="${hasResponsive ? small : source}"${hasResponsive ? ` srcset="${small} 384w, ${compact} 672w, ${responsive} 768w, ${medium} 1200w, ${source} 1600w" sizes="${featuredCard ? '(max-width: 768px) calc(100vw - 34px), 62vw' : '(max-width: 768px) 128px, 320px'}"` : ''} data-fallback="/assets/images/showroom-hero.webp" alt="${CORE.escapeHtml(article.title)}" width="1600" height="900" loading="lazy" decoding="async">`;
           })()}
         </a>
         <div class="${featuredCard ? 'news-featured__body' : 'news-card__body'}">
@@ -409,7 +416,20 @@
     const showroom = CONFIG.showrooms?.showroom4s;
     if (!showroom) return;
     const queryValue = encodeURIComponent(showroom.mapQuery || showroom.address || showroom.name);
-    frame.src = `https://www.google.com/maps?q=${queryValue}&output=embed`;
+    const mapUrl = `https://www.google.com/maps?q=${queryValue}&output=embed`;
+    const loadMap = () => { frame.src = mapUrl; };
+    // Keep the embedded map and directions, but do not contact the map service
+    // until the visitor is approaching this below-the-fold section.
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        observer.disconnect();
+        loadMap();
+      }, { rootMargin: '600px 0px' });
+      observer.observe(frame);
+    } else {
+      loadMap();
+    }
     frame.title = `Bản đồ ${showroom.name}`;
     if (name) name.textContent = showroom.name;
     if (address) address.textContent = showroom.address;
