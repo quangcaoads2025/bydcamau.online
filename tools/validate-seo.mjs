@@ -8,6 +8,10 @@ const titles = new Map();
 const descriptions = new Map();
 const expectedUrls = new Set();
 const schemaTypes = ['WebPage', 'AboutPage', 'CollectionPage', 'ItemPage'];
+const dealerId = origin + '/#organization';
+const homeGraph = JSON.parse(readFileSync(join(root, 'index.html'), 'utf8').match(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/)[1])['@graph'];
+const dealer = homeGraph.find(node => node['@id'] === dealerId);
+if (!dealer?.hasMap) errors.push('index.html: thiếu liên kết địa điểm showroom trong schema.');
 
 function walk(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
@@ -54,6 +58,8 @@ for (const file of files) {
     expectedUrls.add(url);
   }
   if (canonical.length !== 1 || canonical[0] !== url) error(path, 'canonical không khớp URL chính.');
+  if (values('name', 'geo.region').length !== 1 || values('name', 'geo.region')[0] !== 'VN-59' ||
+      values('name', 'geo.placename').length !== 1 || values('name', 'geo.placename')[0] !== 'Cà Mau') error(path, 'khai báo địa phương phải thống nhất Cà Mau (VN-59).');
   const titleTags = [...head.matchAll(/<title>([\s\S]*?)<\/title>/gi)];
   const title = decode(titleTags[0]?.[1] || '').trim();
   const desc = values('name', 'description')[0];
@@ -86,6 +92,8 @@ for (const file of files) {
       error(path, 'JSON-LD phải là một @graph hợp lệ.'); continue;
     }
     graphCount++;
+    const dealers = graph.filter(node => node['@id'] === dealerId);
+    if (dealers.length !== 1 || JSON.stringify(dealers[0]) !== JSON.stringify(dealer)) error(path, 'schema đại lý không đồng nhất với trang chủ.');
     const ids = graph.map(node => node['@id']).filter(Boolean);
     if (new Set(ids).size !== ids.length) error(path, '@id bị trùng.');
     const pages = graph.filter(node => schemaTypes.includes(node['@type']));
