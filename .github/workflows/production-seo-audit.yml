@@ -58,6 +58,10 @@ jobs:
             console.log(JSON.stringify(data));
             const opportunities = Object.entries(r.audits).filter(([, a]) => a.score !== null && a.score < 0.9 && a.details?.type === 'opportunity').map(([id, a]) => ({ id, title: a.title, displayValue: a.displayValue }));
             console.log(JSON.stringify({ name: file, opportunities }));
+            const auditItems = id => r.audits[id]?.details?.items || [];
+            const accessibility = Object.entries(r.audits).filter(([id, a]) => r.categories.accessibility.auditRefs.some(ref => ref.id === id) && a.score !== null && a.score < 1).map(([id, a]) => ({ id, title: a.title, nodes: (a.details?.items || []).slice(0, 4).map(x => ({ selector: x.node?.selector, explanation: x.node?.explanation })) }));
+            console.log(JSON.stringify({ name: file, longTasks: auditItems('long-tasks').slice(0, 10), scriptCpu: auditItems('bootup-time').slice(0, 10), mainThread: auditItems('mainthread-work-breakdown'), accessibility }));
+            if (file === 'home.json') console.log(JSON.stringify({ name: file, thirdParty: auditItems('third-parties-insight').slice(0, 8), diagnostics: auditItems('diagnostics').slice(0, 1) }));
           }
           NODE
           exit "$failed"
