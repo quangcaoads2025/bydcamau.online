@@ -3,8 +3,8 @@ import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createContext, runInContext } from 'node:vm';
 
-// Generate initial navigation from the same templates used by the browser.
-// The existing client renderer still initializes the shell and its interactions.
+// Generate initial navigation and the first page of home vehicle cards from
+// the same data and templates used by the browser. Client interactions remain unchanged.
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const checkOnly = process.argv.includes('--check');
 const context = createContext({
@@ -31,6 +31,16 @@ function replaceRegion(html, name, markup, path) {
   const replacement = '<div data-site-' + name + '="">\n' + markup.trim() + '\n</div>';
   return html.replace(pattern, () => replacement);
 }
+function replaceHomeGrid(html, path) {
+  const vehicles = [...context.window.BYD_DATA.vehicles]
+    .sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0))
+    .slice(0, 6);
+  const pattern = /(<div class="vehicle-grid" data-vehicle-grid="">)[\s\S]*?(<\/div>\s*)(?=<div[^>]*\bdata-vehicle-pagination="")/g;
+  const matches = [...html.matchAll(pattern)];
+  if (matches.length !== 1) throw new Error(path + ': expected one home vehicle grid.');
+  const cards = vehicles.map(components.renderVehicleCard).join('').trim();
+  return html.replace(pattern, (_, opening, closing) => opening + '\n' + cards + '\n' + closing);
+}
 let pages = 0;
 const stale = [];
 for (const file of walk(root)) {
@@ -42,6 +52,7 @@ for (const file of walk(root)) {
   const path = relative(root, file);
   let generated = replaceRegion(html, 'header', components.renderHeader(activePage), path);
   generated = replaceRegion(generated, 'footer', components.renderFooter(), path);
+  if (path === 'index.html') generated = replaceHomeGrid(generated, path);
   if (generated !== html) {
     if (checkOnly) stale.push(path);
     else writeFileSync(file, generated, 'utf8');
@@ -49,7 +60,7 @@ for (const file of walk(root)) {
   pages++;
 }
 if (stale.length) {
-  console.error('Navigation pre-render must be regenerated using npm run build:html:\n' + stale.join('\n'));
+  console.error('Navigation/home cards pre-render must be regenerated using npm run build:html:\n' + stale.join('\n'));
   process.exit(1);
 }
-console.log('SEO navigation: ' + pages + ' HTML pages ' + (checkOnly ? 'verified.' : 'generated.'));
+console.log('SEO navigation and home cards: ' + pages + ' HTML pages ' + (checkOnly ? 'verified.' : 'generated.'));
