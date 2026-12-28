@@ -283,12 +283,12 @@
           : '<div class="empty-state"><strong>Chưa tìm thấy mẫu xe phù hợp.</strong><p>Hãy thử từ khóa hoặc bộ lọc khác.</p></div>';
       }
 
-      if (count) count.textContent = `${matched.length} mẫu xe`;
-      if (status) status.textContent = `Trang ${page} / ${pageCount}`;
+      if (count && count.textContent !== `${matched.length} mẫu xe`) count.textContent = `${matched.length} mẫu xe`;
+      if (status && status.textContent !== `Trang ${page} / ${pageCount}`) status.textContent = `Trang ${page} / ${pageCount}`;
       if (previous) previous.disabled = page <= 1;
       if (next) next.disabled = page >= pageCount;
       if (pagination) pagination.hidden = matched.length <= perPage;
-      setImageFallbacks(grid);
+      if (!reuseCards) setImageFallbacks(grid);
     };
 
     filters.forEach((button) => button.addEventListener('click', () => {
@@ -334,76 +334,17 @@
     render(true);
   }
 
-  function initTechnologyCards() {
-    const grid = $('[data-technology-grid]');
-    if (!grid || grid.dataset.initialized === 'true') return;
-    grid.dataset.initialized = 'true';
-    const iconNames = ['battery', 'spark', 'shield', 'wrench'];
-    grid.innerHTML = (DATA.technology || []).map((item, index) => `
-      <article class="technology-card">
-        <div class="technology-card__icon">${COMPONENTS.icon(iconNames[index] || 'spark')}</div>
-        <span>${CORE.escapeHtml(item.eyebrow || '')}</span>
-        <h3>${CORE.escapeHtml(item.title || '')}</h3>
-        <p>${CORE.escapeHtml(item.description || '')}</p>
-        <small>${CORE.escapeHtml(item.metric || '')}</small>
-      </article>
-    `).join('');
-  }
-
-  function initServiceCards() {
-    const grid = $('[data-service-grid]');
-    if (!grid || grid.dataset.initialized === 'true') return;
-    grid.dataset.initialized = 'true';
-    const iconNames = ['message', 'tag', 'steering', 'bank', 'wrench', 'shield'];
-    grid.innerHTML = (DATA.services || []).map((item, index) => `
-      <article class="service-card">
-        <div class="service-card__icon">${COMPONENTS.icon(iconNames[index] || 'check')}</div>
-        <h3>${CORE.escapeHtml(item.title || '')}</h3>
-        <p>${CORE.escapeHtml(item.description || '')}</p>
-      </article>
-    `).join('');
-  }
-
-  function formatDate(value) {
-    try {
-      return new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })
-        .format(new Date(`${value}T00:00:00`));
-    } catch (_) {
-      return value;
+  function initHomeContent() {
+    const regions = [
+      ['[data-technology-grid]', COMPONENTS.renderTechnologyCards],
+      ['[data-service-grid]', COMPONENTS.renderServiceCards],
+      ['[data-news-grid]', COMPONENTS.renderHomeNews],
+      ['[data-faq-list]', COMPONENTS.renderFaq]
+    ];
+    for (const [selector, render] of regions) {
+      const target = $(selector);
+      if (target && !target.firstElementChild && render) target.innerHTML = render();
     }
-  }
-
-  function initNews() {
-    const grid = $('[data-news-grid]');
-    if (!grid || grid.dataset.initialized === 'true') return;
-    grid.dataset.initialized = 'true';
-    const articles = Array.isArray(DATA.news) ? DATA.news.slice(0, 4) : [];
-    if (!articles.length) return;
-
-    const [featured, ...secondary] = articles;
-    const articleMarkup = (article, featuredCard = false) => `
-      <article class="${featuredCard ? 'news-featured' : 'news-card'}">
-        <a class="${featuredCard ? 'news-featured__image' : 'news-card__image'}" href="${article.url || `/tin-tuc/${article.slug}/`}">
-          ${(() => {
-            const source = `/${String(article.image || '').replace(/^\//, '')}`;
-            const small = source.replace(/\.webp(?:\?.*)?$/, '-384.webp');
-            const compact = source.replace(/\.webp(?:\?.*)?$/, '-672.webp');
-            const responsive = source.replace(/\.webp(?:\?.*)?$/, '-768.webp');
-            const medium = source.replace(/\.webp(?:\?.*)?$/, '-1200.webp');
-            const hasResponsive = /(?:showroom-hero|showroom-launch|test-drive-experience)\.webp$/.test(source);
-            return `<img src="${hasResponsive ? small : source}"${hasResponsive ? ` srcset="${small} 384w, ${compact} 672w, ${responsive} 768w, ${medium} 1200w, ${source} 1600w" sizes="${featuredCard ? '(max-width: 768px) calc(100vw - 34px), 62vw' : '(max-width: 768px) 128px, 320px'}"` : ''} data-fallback="/assets/images/showroom-hero.webp" alt="${CORE.escapeHtml(article.title)}" width="1600" height="900" loading="lazy" decoding="async">`;
-          })()}
-        </a>
-        <div class="${featuredCard ? 'news-featured__body' : 'news-card__body'}">
-          <div class="news-card__meta"><span>${CORE.escapeHtml(article.category || 'Tin tức')}</span><time datetime="${article.date}">${formatDate(article.date)}</time></div>
-          <h3><a href="${article.url || `/tin-tuc/${article.slug}/`}">${CORE.escapeHtml(article.title)}</a></h3>
-          <p>${CORE.escapeHtml(article.excerpt || '')}</p>
-          <a class="text-link" href="${article.url || `/tin-tuc/${article.slug}/`}">Xem bài viết ${COMPONENTS.icon('chevronRight')}</a>
-        </div>
-      </article>`;
-
-    grid.innerHTML = `${articleMarkup(featured, true)}<div class="news-list">${secondary.map(article => articleMarkup(article)).join('')}</div>`;
-    setImageFallbacks(grid);
   }
 
   function initMapTabs() {
@@ -436,18 +377,6 @@
     if (directions) directions.href = `https://www.google.com/maps/search/?api=1&query=${queryValue}`;
   }
 
-  function initFaq() {
-    const list = $('[data-faq-list]');
-    if (!list || list.dataset.initialized === 'true') return;
-    list.dataset.initialized = 'true';
-    list.innerHTML = (DATA.faqs || []).map((item, index) => `
-      <details class="faq-item" ${index === 0 ? 'open' : ''}>
-        <summary>${CORE.escapeHtml(item.question)}<span aria-hidden="true">+</span></summary>
-        <div><p>${CORE.escapeHtml(item.answer)}</p></div>
-      </details>
-    `).join('');
-  }
-
   function resetLeadModal(modal) {
     const dialog = $('.modal__dialog--form', modal);
     const form = $('.lead-form', modal);
@@ -460,6 +389,13 @@
   }
 
   function openModal(type, trigger = null) {
+    if (!['lead', 'calculator', 'finance'].includes(type)) return;
+    const modalTarget = $('[data-modals], [data-site-modals]');
+    if (modalTarget && !$('#lead-modal', modalTarget)) {
+      modalTarget.innerHTML = COMPONENTS.renderModals();
+      setImageFallbacks(modalTarget);
+    }
+    if (type === 'calculator' || type === 'finance') initCalculators();
     const modal = $(`#${type}-modal`);
     if (!modal) return;
     if (state.openModal && state.openModal !== modal) closeModal(state.openModal, false);
@@ -541,7 +477,7 @@
   function initCalculators() {
     const registrationForm = $('#registration-calculator');
     const financeForm = $('#finance-calculator');
-    if (registrationForm?.dataset.initialized !== 'true') {
+    if (registrationForm && registrationForm.dataset.initialized !== 'true') {
       registrationForm.dataset.initialized = 'true';
       const select = $('[name="vehicle"]', registrationForm);
       const priceInput = $('[name="price"]', registrationForm);
@@ -570,7 +506,7 @@
       });
     }
 
-    if (financeForm?.dataset.initialized !== 'true') {
+    if (financeForm && financeForm.dataset.initialized !== 'true') {
       financeForm.dataset.initialized = 'true';
       const select = $('[name="vehicle"]', financeForm);
       const priceInput = $('[name="price"]', financeForm);
@@ -625,13 +561,9 @@
     initHeader();
     initHeroSlider();
     initVehicleGrid();
-    initTechnologyCards();
-    initServiceCards();
-    initNews();
+    initHomeContent();
     initMapTabs();
-    initFaq();
     initModals();
-    initCalculators();
     initReveal();
     setImageFallbacks();
   }

@@ -445,17 +445,86 @@
       </div>`;
   }
 
+  function renderTechnologyCards() {
+    const iconNames = ['battery', 'spark', 'shield', 'wrench'];
+    return (DATA.technology || []).map((item, index) => `
+      <article class="technology-card">
+        <div class="technology-card__icon">${icon(iconNames[index] || 'spark')}</div>
+        <span>${safeText(item.eyebrow || '')}</span>
+        <h3>${safeText(item.title || '')}</h3>
+        <p>${safeText(item.description || '')}</p>
+        <small>${safeText(item.metric || '')}</small>
+      </article>
+    `).join('');
+  }
+
+  function renderServiceCards() {
+    const iconNames = ['message', 'tag', 'steering', 'bank', 'wrench', 'shield'];
+    return (DATA.services || []).map((item, index) => `
+      <article class="service-card">
+        <div class="service-card__icon">${icon(iconNames[index] || 'check')}</div>
+        <h3>${safeText(item.title || '')}</h3>
+        <p>${safeText(item.description || '')}</p>
+      </article>
+    `).join('');
+  }
+
+  function formatDate(value) {
+    try {
+      return new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })
+        .format(new Date(`${value}T00:00:00`));
+    } catch (_) {
+      return value;
+    }
+  }
+
+  function renderHomeNews() {
+    const articles = Array.isArray(DATA.news) ? DATA.news.slice(0, 4) : [];
+    if (!articles.length) return '';
+
+    const [featured, ...secondary] = articles;
+    const articleMarkup = (article, featuredCard = false) => `
+      <article class="${featuredCard ? 'news-featured' : 'news-card'}">
+        <a class="${featuredCard ? 'news-featured__image' : 'news-card__image'}" href="${article.url || `/tin-tuc/${article.slug}/`}">
+          ${(() => {
+            const source = `/${String(article.image || '').replace(/^\//, '')}`;
+            const small = source.replace(/\.webp(?:\?.*)?$/, '-384.webp');
+            const compact = source.replace(/\.webp(?:\?.*)?$/, '-672.webp');
+            const responsive = source.replace(/\.webp(?:\?.*)?$/, '-768.webp');
+            const medium = source.replace(/\.webp(?:\?.*)?$/, '-1200.webp');
+            const hasResponsive = /(?:showroom-hero|showroom-launch|test-drive-experience)\.webp$/.test(source);
+            return `<img src="${hasResponsive ? small : source}"${hasResponsive ? ` srcset="${small} 384w, ${compact} 672w, ${responsive} 768w, ${medium} 1200w, ${source} 1600w" sizes="${featuredCard ? '(max-width: 768px) calc(100vw - 34px), 62vw' : '(max-width: 768px) 128px, 320px'}"` : ''} data-fallback="/assets/images/showroom-hero.webp" alt="${safeText(article.title)}" width="1600" height="900" loading="lazy" decoding="async">`;
+          })()}
+        </a>
+        <div class="${featuredCard ? 'news-featured__body' : 'news-card__body'}">
+          <div class="news-card__meta"><span>${safeText(article.category || 'Tin tức')}</span><time datetime="${article.date}">${formatDate(article.date)}</time></div>
+          <h3><a href="${article.url || `/tin-tuc/${article.slug}/`}">${safeText(article.title)}</a></h3>
+          <p>${safeText(article.excerpt || '')}</p>
+          <a class="text-link" href="${article.url || `/tin-tuc/${article.slug}/`}">Xem bài viết ${icon('chevronRight')}</a>
+        </div>
+      </article>`;
+
+    return `${articleMarkup(featured, true)}<div class="news-list">${secondary.map(article => articleMarkup(article)).join('')}</div>`;
+  }
+
+  function renderFaq() {
+    return (DATA.faqs || []).map((item, index) => `
+      <details class="faq-item" ${index === 0 ? 'open' : ''}>
+        <summary>${safeText(item.question)}<span aria-hidden="true">+</span></summary>
+        <div><p>${safeText(item.answer)}</p></div>
+      </details>
+    `).join('');
+  }
+
   function renderSiteShell(activePage = 'home') {
     const headerTarget = document.querySelector('[data-site-header]');
     const footerTarget = document.querySelector('[data-site-footer]');
     const floatingTarget = document.querySelector('[data-floating-contact]');
-    const modalTarget = document.querySelector('[data-modals], [data-site-modals]');
     // The static build verifies both shared templates for each page.
     // Initialize existing markup instead of replacing an identical DOM tree.
     if (headerTarget && !headerTarget.querySelector('.site-header')) headerTarget.innerHTML = renderHeader(activePage);
     if (footerTarget && !footerTarget.querySelector('.footer')) footerTarget.innerHTML = renderFooter();
-    if (floatingTarget) floatingTarget.innerHTML = renderFloatingContact();
-    if (modalTarget) modalTarget.innerHTML = renderModals();
+    if (floatingTarget && !floatingTarget.querySelector('.floating-contact')) floatingTarget.innerHTML = renderFloatingContact();
   }
 
   window.BYD_COMPONENTS = {
@@ -469,6 +538,10 @@
     renderFooter,
     renderFloatingContact,
     renderModals,
+    renderTechnologyCards,
+    renderServiceCards,
+    renderHomeNews,
+    renderFaq,
     renderSiteShell,
     selectVehicleOptions
   };

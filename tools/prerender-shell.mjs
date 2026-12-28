@@ -3,8 +3,8 @@ import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createContext, runInContext } from 'node:vm';
 
-// Generate initial navigation and the first page of home vehicle cards from
-// the same data and templates used by the browser. Client interactions remain unchanged.
+// Generate shared navigation and the complete visible home content from the
+// same data and templates used by the browser. Client interactions remain unchanged.
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const checkOnly = process.argv.includes('--check');
 const context = createContext({
@@ -41,6 +41,14 @@ function replaceHomeGrid(html, path) {
   const cards = vehicles.map(components.renderVehicleCard).join('').trim();
   return html.replace(pattern, (_, opening, closing) => opening + '\n' + cards + '\n' + closing);
 }
+function replaceHomeRegion(html, name, markup, path) {
+  const start = '<!-- prerender:' + name + ' -->';
+  const end = '<!-- /prerender:' + name + ' -->';
+  const pattern = new RegExp('(<div\\b[^>]*\\bdata-' + name + '=""[^>]*>)(?:\\s*|\\s*' + start + '[\\s\\S]*?' + end + '\\s*)(</div>)', 'g');
+  const matches = [...html.matchAll(pattern)];
+  if (matches.length !== 1) throw new Error(path + ': expected one ' + name + ' region.');
+  return html.replace(pattern, (_, opening, closing) => opening + '\n' + start + '\n' + markup.trim() + '\n' + end + '\n' + closing);
+}
 let pages = 0;
 const stale = [];
 for (const file of walk(root)) {
@@ -52,7 +60,16 @@ for (const file of walk(root)) {
   const path = relative(root, file);
   let generated = replaceRegion(html, 'header', components.renderHeader(activePage), path);
   generated = replaceRegion(generated, 'footer', components.renderFooter(), path);
-  if (path === 'index.html') generated = replaceHomeGrid(generated, path);
+  if (path === 'index.html') {
+    generated = replaceHomeGrid(generated, path);
+    for (const [name, render] of [
+      ['technology-grid', components.renderTechnologyCards],
+      ['service-grid', components.renderServiceCards],
+      ['news-grid', components.renderHomeNews],
+      ['faq-list', components.renderFaq],
+      ['floating-contact', components.renderFloatingContact]
+    ]) generated = replaceHomeRegion(generated, name, render(), path);
+  }
   if (generated !== html) {
     if (checkOnly) stale.push(path);
     else writeFileSync(file, generated, 'utf8');

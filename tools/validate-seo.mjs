@@ -7,11 +7,19 @@ const errors = [];
 const titles = new Map();
 const descriptions = new Map();
 const expectedUrls = new Set();
+const crawlLinks = new Map();
 const schemaTypes = ['WebPage', 'AboutPage', 'CollectionPage', 'ItemPage'];
 const dealerId = origin + '/#organization';
 const homeGraph = JSON.parse(readFileSync(join(root, 'index.html'), 'utf8').match(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/)[1])['@graph'];
 const dealer = homeGraph.find(node => node['@id'] === dealerId);
 if (!dealer?.hasMap) errors.push('index.html: thiếu liên kết địa điểm showroom trong schema.');
+const hotline = '0848525352';
+const internationalHotline = '+84' + hotline.slice(1);
+if (dealer?.telephone !== internationalHotline || (dealer?.contactPoint || []).some(contact => contact.telephone !== internationalHotline)) errors.push('index.html: hotline schema không đúng số đã được xác nhận.');
+const config = readFileSync(join(root, 'assets/js/config.js'), 'utf8');
+for (const key of ['hotlineSales', 'confirmationHotline', 'hotlineService']) {
+  if (!config.includes(key + ": '" + hotline + "'")) errors.push('config.js: sai hotline ' + key);
+}
 
 function walk(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
@@ -56,7 +64,19 @@ for (const file of files) {
   if (!noindex) {
     indexed++;
     expectedUrls.add(url);
+    const outgoing = new Set();
+    for (const { href } of tags(source, 'a')) {
+      if (!href || href.startsWith('#')) continue;
+      try {
+        const target = new URL(href, url);
+        if (target.origin !== origin || target.search) continue;
+        outgoing.add(target.origin + target.pathname);
+      } catch { /* Non-URL attribute; checked separately by site validation. */ }
+    }
+    crawlLinks.set(url, outgoing);
   }
+  const phoneLinks = tags(source, 'a').filter(a => a.href?.startsWith('tel:'));
+  if (!phoneLinks.some(a => a.href === 'tel:' + hotline)) error(path, 'thiếu liên kết hotline đã xác nhận.');
   if (canonical.length !== 1 || canonical[0] !== url) error(path, 'canonical không khớp URL chính.');
   if (values('name', 'geo.region').length !== 1 || values('name', 'geo.region')[0] !== 'VN-59' ||
       values('name', 'geo.placename').length !== 1 || values('name', 'geo.placename')[0] !== 'Cà Mau') error(path, 'khai báo địa phương phải thống nhất Cà Mau (VN-59).');
@@ -123,6 +143,18 @@ const sitemapUrls = new Set(sitemapList);
 if (sitemapUrls.size !== sitemapList.length) error('sitemap.xml', 'URL bị trùng.');
 for (const url of expectedUrls) if (!sitemapUrls.has(url)) error('sitemap.xml', 'thiếu URL indexable ' + url);
 for (const url of sitemapUrls) if (!expectedUrls.has(url)) error('sitemap.xml', 'URL không phải trang indexable ' + url);
+// Every indexable page must be discoverable through ordinary HTML links from home.
+const depth = new Map([[origin + '/', 0]]);
+const queue = [origin + '/'];
+for (let i = 0; i < queue.length; i++) {
+  for (const target of crawlLinks.get(queue[i]) || []) {
+    if (!expectedUrls.has(target) || depth.has(target)) continue;
+    depth.set(target, depth.get(queue[i]) + 1);
+    queue.push(target);
+  }
+}
+for (const url of expectedUrls) if (!depth.has(url)) error('crawl', 'không có đường dẫn HTML từ trang chủ tới ' + url);
+console.log('Crawl graph: ' + depth.size + '/' + expectedUrls.size + ' indexable URLs reachable; maximum depth ' + Math.max(...depth.values()) + '.');
 const robotsTxt = readFileSync(join(root, 'robots.txt'), 'utf8');
 if (!robotsTxt.includes('Sitemap: ' + origin + '/sitemap.xml')) error('robots.txt', 'thiếu sitemap.');
 console.log('SEO: ' + files.length + ' HTML; ' + indexed + ' trang indexable; ' + graphCount + ' JSON-LD graph; ' + sitemapUrls.size + ' URL sitemap.');
