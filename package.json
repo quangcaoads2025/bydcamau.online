@@ -5,7 +5,7 @@
   "description": "Website tĩnh BYD Thành Công Cà Mau — bản tối ưu Lighthouse, accessibility, security headers và responsive images năm 2026.",
   "scripts": {
     "build": "npm run build:css && npm run build:sri && npm run build:headers && npm run validate",
-    "validate": "node tools/validate-site.mjs",
+    "validate": "node tools/validate-site.mjs && node tools/validate-seo.mjs",
     "serve": "python3 -m http.server 8080",
     "build:css": "node tools/minify-css.mjs",
     "build:headers": "node tools/build-headers.mjs",
