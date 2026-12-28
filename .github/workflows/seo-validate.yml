@@ -13,7 +13,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,3 +23,9 @@ jobs:
           node-version: '22'
       - name: Validate static navigation, SEO, assets, and JavaScript
         run: npm run validate
+      - name: Test mobile and desktop interactions without sending leads
+        shell: bash
+        run: |
+          npm install --no-save --package-lock=false playwright@1.62.1
+          export CHROME_PATH="$(command -v google-chrome || command -v chromium)"
+          node tools/test-browser.mjs

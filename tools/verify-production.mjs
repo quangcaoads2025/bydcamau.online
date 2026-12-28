@@ -37,6 +37,11 @@ async function check(url) {
       if (!remote.includes('data-prerendered-vehicle="' + product + '"')) throw new Error('Product HTML missing');
       products++;
     }
+    if (url === origin + '/') {
+      for (const name of ['technology-grid', 'service-grid', 'news-grid', 'faq-list', 'floating-contact']) {
+        if (!remote.includes('<!-- prerender:' + name + ' -->')) throw new Error('Static home region missing: ' + name);
+      }
+    }
     if (url === origin + '/' && !/<div class="vehicle-grid" data-vehicle-grid="">\s*<article class="vehicle-card/.test(remote)) throw new Error('Initial vehicle cards missing');
     passed++;
   } catch (error) { failures.push(url + ' – ' + error.message); }
@@ -55,3 +60,23 @@ for (const [src, integrity] of assetList) {
   if (digest !== integrity) throw new Error('Production script does not match HTML SRI: ' + src);
 }
 console.log('Production SRI: ' + assetList.size + ' scripts matched their declared SHA-256 hash.');
+
+// Edge redirects are intentionally maintained in Cloudflare Redirect Rules (not
+// in Pages _redirects, which cannot match source query strings). Verify first
+// response, exact destination, and that ordinary catalog URLs still serve 200.
+const modelSlugs = expectedUrls.filter(url => /\/san-pham\/[^/]+\/$/.test(url)).map(url => new URL(url).pathname.split('/')[2]);
+const redirectCases = modelSlugs.flatMap(slug => [
+  ['/san-pham/?slug=' + slug, origin + '/san-pham/' + slug + '/'],
+  ['/vehicle.html?slug=' + slug, origin + '/san-pham/' + slug + '/'],
+  ['/san-pham/' + slug + '/?slug=' + slug, origin + '/san-pham/' + slug + '/']
+]);
+redirectCases.push(['https://www.bydcamau.online/san-pham/?utm_source=seo-check', origin + '/san-pham/?utm_source=seo-check']);
+for (let i = 0; i < redirectCases.length; i += 6) {
+  await Promise.all(redirectCases.slice(i, i + 6).map(async ([path, expected]) => {
+    const url = path.startsWith('https:') ? path : origin + path;
+    const res = await fetch(url, { signal: AbortSignal.timeout(25000), redirect: 'manual', headers: { 'user-agent': 'BYDCaMau-Production-SEO-Audit/1.0' } });
+    const actual = new URL(res.headers.get('location') || '', url).href;
+    if (res.status !== 301 || actual !== expected) throw new Error('Redirect mismatch: ' + url + ' → ' + res.status + ' ' + actual);
+  }));
+}
+console.log('Production redirects: ' + redirectCases.length + '/' + redirectCases.length + ' HTTP 301 targets matched.');
