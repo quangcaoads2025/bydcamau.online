@@ -6,27 +6,41 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/production-seo-audit.yml'
+  workflow_run:
+    workflows: ['Validate SEO and site']
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
 
 jobs:
   verify:
+    # Only the validated main push can trigger post-deployment verification.
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           # The public website is live from main, not from the PR's future tree.
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Check public sitemap URLs, metadata and structured data
-        run: node tools/verify-production.mjs
+        shell: bash
+        run: |
+          # Cloudflare Pages may be deploying while validation finishes.
+          for attempt in 1 2 3 4 5; do
+            if node tools/verify-production.mjs; then exit 0; fi
+            if [ "$attempt" -lt 5 ]; then sleep 20; fi
+          done
+          exit 1
 
   mobile-lighthouse:
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:

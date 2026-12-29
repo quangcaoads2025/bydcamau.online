@@ -68,7 +68,12 @@ try {
       await page.locator('.mobile-menu__close').click();
       assert.equal(await page.locator('.mobile-menu').getAttribute('aria-hidden'), 'true');
     }
+    await page.goto(origin + '/gioi-thieu/');
+    assert.equal(await page.getByRole('heading', { name: 'Menu nhanh', level: 2 }).count(), 1);
+    assert.equal(await page.getByRole('link', { name: /Hotline kinh doanh.*0848 52 53 52/ }).filter({ visible: true }).count() >= 1, true);
     await page.goto(origin + '/san-pham/byd-atto-2/');
+    assert.equal(await page.getByRole('button', { name: /BYD ATTO 2.*Xem ảnh lớn/i }).count(), 1);
+    assert.equal(await page.locator('.vehicle-metric-strip > div > span:not([aria-hidden="true"])').count(), 0);
     await visible('[data-open-modal="lead"]').click();
     assert.equal(await modal('lead').getAttribute('aria-hidden'), 'false');
     assert.deepEqual(errors, [], 'No JavaScript runtime errors');
