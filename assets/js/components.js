@@ -225,7 +225,7 @@
             </div>
           </div>
           <div>
-            <h3>Menu nhanh</h3>
+            <h2>Menu nhanh</h2>
             <ul class="footer__links">
               <li><a href="/san-pham/">Dòng xe</a></li>
               <li><a href="/#khuyen-mai">Khuyến mãi</a></li>
@@ -235,7 +235,7 @@
             </ul>
           </div>
           <div>
-            <h3>Dịch vụ khách hàng</h3>
+            <h2>Dịch vụ khách hàng</h2>
             <ul class="footer__links">
               <li><button data-open-modal="lead" data-intent="Nhận báo giá">Nhận báo giá</button></li>
               <li><button data-open-modal="calculator">Tính giá lăn bánh</button></li>
@@ -244,7 +244,7 @@
             </ul>
           </div>
           <div class="footer__contact">
-            <h3>Thông tin liên hệ</h3>
+            <h2>Thông tin liên hệ</h2>
             <p class="footer__nap"><strong class="footer__showroom-name">Showroom BYD Thành Công</strong><br>Số 109, Đường Lý Thường Kiệt, Phường Tân Thành, Cà Mau<br>Giờ làm việc: 08:00 – 17:30, Thứ 2 – Chủ nhật<br><a href="https://www.google.com/maps/search/?api=1&amp;query=BYD%20Th%C3%A0nh%20C%C3%B4ng%20C%C3%A0%20Mau%20109%20L%C3%BD%20Th%C6%B0%E1%BB%9Dng%20Ki%E1%BB%87t" target="_blank" rel="noopener">Xem chỉ đường Google Maps</a></p>
             <a href="tel:${CONFIG.hotlineSales}">${icon('phone')}<span><small>Hotline kinh doanh</small><strong>${formatPhone(CONFIG.hotlineSales)}</strong></span></a>
             <a href="tel:${CONFIG.hotlineService}">${icon('service')}<span><small>Hotline dịch vụ</small><strong>${formatPhone(CONFIG.hotlineService)}</strong></span></a>

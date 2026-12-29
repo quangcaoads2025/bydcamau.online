@@ -77,13 +77,13 @@
           <span class="vehicle-gallery__status"><i></i>${escapeHtml(vehicle.availability || 'Đang nhận tư vấn')}</span>
           <span>${media.length} hình sản phẩm</span>
         </div>
-        <button class="vehicle-gallery__main vehicle-gallery__main--source" type="button" data-open-lightbox data-lightbox-index="0" aria-label="Mở ảnh lớn ${escapeHtml(vehicle.name)}">
+        <button class="vehicle-gallery__main vehicle-gallery__main--source" type="button" data-open-lightbox data-lightbox-index="0" aria-labelledby="vehicle-gallery-name vehicle-gallery-color vehicle-gallery-zoom">
           ${imageTag(primary, `${vehicle.name} - hình tổng quan`, { eager: true, width: 1500, height: 900 })}
           <div class="vehicle-gallery__caption">
-            <strong>${escapeHtml(vehicle.name)}</strong>
-            <span data-selected-color-label>${escapeHtml(vehicle.colorOptions?.[0]?.name || 'Hình ảnh sản phẩm')}</span>
+            <strong id="vehicle-gallery-name">${escapeHtml(vehicle.name)}</strong>
+            <span id="vehicle-gallery-color" data-selected-color-label>${escapeHtml(vehicle.colorOptions?.[0]?.name || 'Hình ảnh sản phẩm')}</span>
           </div>
-          <span class="vehicle-gallery__zoom">${COMPONENTS.icon('search')} Xem ảnh lớn</span>
+          <span class="vehicle-gallery__zoom" id="vehicle-gallery-zoom">${COMPONENTS.icon('search')} Xem ảnh lớn</span>
         </button>
         <div class="vehicle-gallery__thumbs vehicle-gallery__thumbs--scroll">
           ${thumbs.map((item, index) => `<button type="button" class="vehicle-gallery__thumb ${index === 0 ? 'is-active' : ''}" data-gallery-image="${escapeHtml(assetUrl(item.src))}" data-gallery-fallback="/assets/images/hero-vehicle.webp" data-gallery-index="${index}" aria-label="Xem ảnh ${index + 1} của ${escapeHtml(vehicle.name)}">${imageTag(item, `Ảnh ${index + 1} ${vehicle.name}`, { width: 220, height: 140 })}</button>`).join('')}
@@ -138,7 +138,7 @@
 
   function renderMetrics(vehicle) {
     return `<section class="vehicle-metric-strip" aria-label="Thông số nổi bật ${escapeHtml(vehicle.name)}">
-      ${(vehicle.specs || []).slice(0, 4).map((item, index) => `<div><span>0${index + 1}</span><strong>${escapeHtml(item.value)}</strong><small>${escapeHtml(item.label)}</small></div>`).join('')}
+      ${(vehicle.specs || []).slice(0, 4).map((item, index) => `<div><span aria-hidden="true">0${index + 1}</span><strong>${escapeHtml(item.value)}</strong><small>${escapeHtml(item.label)}</small></div>`).join('')}
     </section>`;
   }
 
